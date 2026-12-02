@@ -27,7 +27,10 @@ class FakeSocket extends EventTarget {
     this.dispatchEvent(new Event('open'))
   }
   serverSends(event: ServerEvent) {
-    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(event) }))
+    this.serverSendsRaw(JSON.stringify(event))
+  }
+  serverSendsRaw(data: string) {
+    this.dispatchEvent(new MessageEvent('message', { data }))
   }
   drop() {
     this.readyState = 3
@@ -110,6 +113,37 @@ describe('WebSocketChatTransport', () => {
       { type: 'text-start', id: textId },
       { type: 'text-delta', id: textId, delta: 'Matrícula ' },
       { type: 'text-delta', id: textId, delta: 'ativa.' },
+      { type: 'text-end', id: textId },
+      { type: 'finish' },
+    ])
+  })
+
+  it('mensagem fora do contrato é ignorada sem quebrar a resposta', async () => {
+    const { socket, stream, requestId } = await ask(new WebSocketChatTransport('ws://x'))
+
+    for (const raw of [
+      'null',
+      '42',
+      '"texto"',
+      '[]',
+      'não é json',
+      JSON.stringify({ type: 'TEXT_CHUNK', delta: 'sem requestId' }),
+      JSON.stringify({ type: 'TEXT_CHUNK', requestId: 123, delta: 'requestId número' }),
+      JSON.stringify({ type: 'DISCONNECTED', requestId }),
+      JSON.stringify({ type: 'constructor', requestId }),
+      JSON.stringify({ type: 'TEXT_CHUNK', requestId: '__proto__', delta: 'x' }),
+    ]) {
+      expect(() => socket.serverSendsRaw(raw)).not.toThrow()
+    }
+    socket.serverSends({ type: 'TEXT_CHUNK', requestId, delta: 'ok' })
+    socket.serverSends({ type: 'MESSAGE_COMPLETE', requestId })
+
+    const chunks = await readAll(stream)
+    const textId = `text-${requestId}`
+    expect(chunks).toEqual([
+      { type: 'start' },
+      { type: 'text-start', id: textId },
+      { type: 'text-delta', id: textId, delta: 'ok' },
       { type: 'text-end', id: textId },
       { type: 'finish' },
     ])

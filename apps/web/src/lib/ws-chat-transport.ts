@@ -23,6 +23,30 @@ export const DISCONNECTED_MESSAGE =
 
 type Listener = (event: ServerEvent | { type: 'DISCONNECTED' }) => void
 
+const SERVER_EVENT_TYPES = new Set<string>([
+  'STATUS_UPDATE',
+  'TEXT_CHUNK',
+  'SOURCE',
+  'ERROR',
+  'MESSAGE_COMPLETE',
+])
+
+// Confere o formato da mensagem do servidor. Mensagem fora do contrato (null, número,
+// type desconhecido, requestId que não é texto) é ignorada em vez de quebrar o chat.
+export function parseServerEvent(raw: string): ServerEvent | undefined {
+  let data: unknown
+  try {
+    data = JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+  if (typeof data !== 'object' || data === null) return undefined
+  const { type, requestId } = data as { type?: unknown; requestId?: unknown }
+  if (typeof type !== 'string' || !SERVER_EVENT_TYPES.has(type)) return undefined
+  if (typeof requestId !== 'string') return undefined
+  return data as ServerEvent
+}
+
 // Transporte do useChat por WebSocket: manda a pergunta pelo socket e transforma os eventos
 // do servidor (STATUS_UPDATE, TEXT_CHUNK...) de volta no formato que o useChat entende.
 // Uma conexão só, aberta na primeira pergunta e reaberta sozinha se cair.
@@ -46,13 +70,10 @@ export class WebSocketChatTransport implements ChatTransport<ChatMessage> {
         resolve(socket)
       })
       socket.addEventListener('message', (event) => {
-        let data: ServerEvent
-        try {
-          data = JSON.parse(String(event.data)) as ServerEvent
-        } catch {
-          return
-        }
-        this.listeners.get(data.requestId)?.(data)
+        const data = parseServerEvent(String(event.data))
+        if (!data) return
+        const listener = this.listeners.get(data.requestId)
+        if (typeof listener === 'function') listener(data)
       })
       socket.addEventListener('close', () => {
         if (this.socket === socket) this.socket = undefined
