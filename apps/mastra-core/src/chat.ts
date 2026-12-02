@@ -1,5 +1,6 @@
 import { loadLlmConfig, ollamaProviderOptions } from "./config/llm.config.js";
 import { mastra } from "./mastra.config.js";
+import { AGENT_MAX_STEPS } from "./agent.js";
 import { appendExchange, getHistory, type ConversationMessage } from "./context/conversation-store.js";
 
 export class AgentError extends Error {
@@ -73,7 +74,7 @@ export async function askAgent(message: string, sessionId: string): Promise<stri
     const result = await agent.generate(agentMessages, {
       modelSettings: { temperature, maxOutputTokens: maxTokens },
       providerOptions: ollamaProviderOptions(llm),
-      maxSteps: 1,
+      maxSteps: AGENT_MAX_STEPS,
       abortSignal: AbortSignal.timeout(timeoutMs),
     });
     const text = result.text?.trim();

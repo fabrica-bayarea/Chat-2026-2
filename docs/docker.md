@@ -12,7 +12,7 @@ Depois abra **http://localhost:5173**. Para parar: `Ctrl+C` (ou `docker compose 
 
 ```text
 navegador ──► web          :5173  interface (Nginx servindo o build do Vite)
-          ──► mastra-core  :3000  agente de IA + RAG (POST /api/chat)
+          ──► mastra-core  :3000  agente de IA + RAG + ferramentas MCP (WebSocket /ws/chat)
           ──► backend      :3001  histórico de conversas
 
 mastra-core ──► ollama     (só na rede do Docker)  modelo de linguagem e embeddings
@@ -35,7 +35,7 @@ rodam uma vez e terminam:
 
 Todos ficam na rede `iesb-net` e se acham pelo nome (`ollama`, `postgres`). A ordem de subida é garantida pelo compose: o `mastra-core` só sobe depois que os modelos foram baixados e a ingestão terminou, e o `backend` só sobe com o banco pronto.
 
-O `apps/mcp-server` não está no compose: ele fala por stdio (é iniciado pelo cliente MCP, não fica escutando uma porta) e o agente ainda não o usa.
+O `apps/mcp-server` não é um serviço separado: ele fala por stdio, então vai dentro da imagem do `mastra-core`, que o inicia como processo filho. Ele consulta a API Mock do `backend` pela rede interna (`http://backend:3001`). Detalhes em [`chat-websocket.md`](chat-websocket.md).
 
 ## A primeira vez
 

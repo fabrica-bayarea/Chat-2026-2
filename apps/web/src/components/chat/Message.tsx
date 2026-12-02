@@ -24,6 +24,8 @@ import type { ChatMessage, Feedback } from '@/types/chat'
 type MessageProps = {
   message: ChatMessage
   isStreaming: boolean
+  // Texto do STATUS_UPDATE enquanto a resposta não começa
+  statusMessage?: string
   canRegenerate: boolean
   feedback?: Feedback
   onRegenerate: (messageId: string) => void
@@ -111,6 +113,7 @@ function Attachment({ file }: { file: FileUIPart }) {
 function AssistantMessage({
   message,
   isStreaming,
+  statusMessage,
   canRegenerate,
   feedback,
   onRegenerate,
@@ -141,7 +144,7 @@ function AssistantMessage({
             <Markdown>{text}</Markdown>
           </div>
         ) : isStreaming && !reasoning ? (
-          <TypingIndicator />
+          <TypingIndicator label={statusMessage} />
         ) : null}
 
         {showActions ? (

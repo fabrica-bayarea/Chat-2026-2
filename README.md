@@ -142,7 +142,7 @@ O `mastra-core` expõe a API de chat (HTTP + SSE) usada pelo front. Com o Ollama
 ```bash
 pnpm --filter mastra-core dev
 ```
-O servidor sobe em `http://localhost:3000` (variável `PORT`) e responde em `POST /api/chat`. O contrato completo (requisição, eventos, códigos de erro, cancelamento e timeout) está em [`docs/chat-api.md`](docs/chat-api.md).
+O servidor sobe em `http://localhost:3000` (variável `PORT`). O front conversa pelo **WebSocket** `ws://localhost:3000/ws/chat`, com os eventos `STATUS_UPDATE`, `TEXT_CHUNK`, `ERROR` e `MESSAGE_COMPLETE`; o `POST /api/chat` (SSE) continua para testes. O agente usa a ferramenta MCP `consultar_matricula` (do `apps/mcp-server`) para dados de matrícula e pede o número quando ele não foi informado. Contrato e fluxo de decisão em [`docs/chat-websocket.md`](docs/chat-websocket.md).
 
 Para testar o agente isoladamente, sem HTTP, use o script `chat:test` descrito acima.
 

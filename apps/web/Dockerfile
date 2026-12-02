@@ -15,8 +15,8 @@ COPY apps/web apps/web
 # O Vite grava as variáveis VITE_ dentro do JavaScript na hora do build (não dá para mudar
 # depois, com o container rodando). São os endereços que o NAVEGADOR usa, por isso localhost.
 ARG VITE_BACKEND_URL=http://localhost:3001
-ARG VITE_CHAT_URL=http://localhost:3000/api/chat
-ENV VITE_BACKEND_URL=$VITE_BACKEND_URL VITE_CHAT_URL=$VITE_CHAT_URL
+ARG VITE_CHAT_WS_URL=ws://localhost:3000/ws/chat
+ENV VITE_BACKEND_URL=$VITE_BACKEND_URL VITE_CHAT_WS_URL=$VITE_CHAT_WS_URL
 RUN pnpm --filter web build
 
 # 2. Execução: Nginx servindo o dist

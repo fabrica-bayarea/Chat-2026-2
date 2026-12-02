@@ -3,7 +3,7 @@
 #
 # O navegador fala com 3 portas do seu computador:
 #   http://localhost:5173  web (interface)
-#   http://localhost:3000  mastra-core (agente + RAG, POST /api/chat)
+#   ws://localhost:3000    mastra-core (agente + RAG + ferramentas MCP, WebSocket /ws/chat)
 #   http://localhost:3001  backend (histórico de conversas)
 # Dentro da rede iesb-net os serviços se acham pelo nome (ollama, postgres).
 #
@@ -18,7 +18,7 @@ services:
       args:
         # Endereços que o NAVEGADOR usa (por isso localhost, e não o nome do serviço)
         VITE_BACKEND_URL: http://localhost:${BACKEND_PORT:-3001}
-        VITE_CHAT_URL: http://localhost:${MASTRA_PORT:-3000}/api/chat
+        VITE_CHAT_WS_URL: ws://localhost:${MASTRA_PORT:-3000}/ws/chat
     container_name: iesb-chat-web
     ports:
       - "${WEB_PORT:-5173}:80"
@@ -68,11 +68,20 @@ services:
       # Base vetorial no volume rag-data (continua lá entre subidas)
       RAG_VECTOR_DB_URL: file:/dados/rag.db
       RAG_DOCUMENTS_DIR: /app/apps/mastra-core/data/documentos
+      # Ferramentas MCP: o agente inicia o apps/mcp-server (stdio), que consulta a API Mock
+      # do backend pela rede interna
+      MCP_COMMAND: node
+      MCP_ARGS: '["--import","tsx","src/server.ts"]'
+      MCP_CWD: /app/apps/mcp-server
+      MCP_ENV: '{"API_MOCK_URL":"http://backend:3001/api/mock/academico/matricula","API_MOCK_TIMEOUT_MS":"5000"}'
+      MCP_TIMEOUT_MS: 10000
     depends_on:
       ollama-modelos:
         condition: service_completed_successfully
       rag-ingest:
         condition: service_completed_successfully
+      backend:
+        condition: service_started
     volumes:
       - rag-data:/dados
     networks:

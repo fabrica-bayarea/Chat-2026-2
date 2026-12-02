@@ -36,7 +36,7 @@ type ResultadoApi =
 
 async function buscarMatriculaNaApi(matricula: string): Promise<ResultadoApi> {
   // encodeURIComponent: "a/b" ou "../x" não podem virar outro caminho na URL
-  const url = `${apiMockUrl}/matriculas/${encodeURIComponent(matricula)}`;
+  const url = `${apiMockUrl}/${encodeURIComponent(matricula)}`;
   console.error(`[mcp] GET ${url}`);
 
   let resposta: Response;
