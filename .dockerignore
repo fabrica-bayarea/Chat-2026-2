@@ -1,0 +1,21 @@
+# O que NÃO vai para dentro das imagens (deixa o build rápido e evita vazar segredo)
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+.git
+.github
+
+# Variáveis locais: no Docker elas vêm do docker-compose.yml
+**/.env
+**/.env.*
+!**/.env.example
+
+# Bases locais do RAG e do Mastra (no Docker ficam no volume rag-data)
+apps/mastra-core/data/*.db
+apps/mastra-core/data/*.db-*
+
+docs
+*.png
+*.xlsx

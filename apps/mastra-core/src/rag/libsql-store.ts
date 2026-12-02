@@ -10,6 +10,18 @@ function toStoredMatch(result: { id: string; score: number; metadata?: Record<st
   return { id: result.id, score: result.score, metadata: result.metadata ?? {} };
 }
 
+// A base já tem o índice? (a ingestão já rodou pelo menos uma vez)
+export async function knowledgeIndexExists(
+  config: Pick<RagConfig, "vectorDbUrl" | "indexName">,
+): Promise<boolean> {
+  if (config.vectorDbUrl.startsWith("file:")) {
+    await mkdir(path.dirname(config.vectorDbUrl.slice("file:".length)), { recursive: true });
+  }
+  const vector = new LibSQLVector({ id: "rag-vector", url: config.vectorDbUrl });
+  const indexes = await vector.listIndexes();
+  return indexes.includes(config.indexName);
+}
+
 // Implementação do KnowledgeStore com LibSQL: um arquivo .db local, sem servidor
 export async function createLibSQLKnowledgeStore(
   config: Pick<RagConfig, "vectorDbUrl" | "indexName">,

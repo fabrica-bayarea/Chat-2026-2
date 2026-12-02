@@ -20,8 +20,11 @@ import { getHistoryErrorMessage, toAgentMessages } from '@/lib/chat'
 import { conversationService } from '@/services'
 import type { ChatMessage, Conversation, Feedback } from '@/types/chat'
 
+// Endereço da API de chat do apps/mastra-core (no Docker, vem do build do web)
+const CHAT_URL = import.meta.env.VITE_CHAT_URL ?? 'http://localhost:3000/api/chat'
+
 const transport = new DefaultChatTransport<ChatMessage>({
-  api: 'http://localhost:3000/api/chat',
+  api: CHAT_URL,
   prepareSendMessagesRequest: ({ id, messages, trigger, messageId, body }) => ({
     body: { ...body, id, messages: toAgentMessages(messages), trigger, messageId },
   }),

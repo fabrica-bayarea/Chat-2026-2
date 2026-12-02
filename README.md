@@ -15,7 +15,7 @@ O projeto utiliza **Turborepo** e **pnpm workspaces**:
 ## 🚀 Como Executar o Projeto
 
 ### Pré-requisitos
-- Node.js (versão 18+)
+- Node.js (versão 24+)
 - pnpm instalado globalmente
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (para o banco PostgreSQL do histórico de conversas)
 
@@ -37,7 +37,23 @@ Para iniciar todos os aplicativos do monorepo simultaneamente:
 pnpm dev
 ```
 
+## 🐳 Ambiente completo com Docker (um comando)
+
+Sobe tudo junto: interface web, backend, banco, agente de IA (Mastra Core), Ollama e a base do RAG. Só precisa do [Docker Desktop](https://www.docker.com/products/docker-desktop/) ligado. Não precisa de Node, pnpm nem Ollama instalados.
+
+```bash
+docker compose up --build
+```
+
+Quando terminar de subir, abra **http://localhost:5173**.
+
+A **primeira vez demora** (dezenas de minutos): o Docker baixa as imagens e o modelo de IA (~4,7 GB com o padrão `qwen2.5:7b`), e depois a ingestão do RAG lê o site do IESB. Nas próximas vezes, tudo já está nos volumes e sobe em segundos. Para usar um modelo mais leve, crie um `.env` na raiz a partir do [`.env.example`](.env.example) e troque `LLM_MODEL`.
+
+Passo a passo, portas, volumes, GPU e problemas comuns: [`docs/docker.md`](docs/docker.md).
+
 ## 🐳 Banco de dados com Docker (PostgreSQL)
+
+Esta seção é para quem roda os apps com `pnpm` (fora do Docker) e só o banco no Docker.
 
 O histórico de conversas fica num PostgreSQL. Para desenvolvimento, ele roda no Docker pelo `docker-compose.yml` da raiz (serviço `postgres`). Detalhes da modelagem e da API em [`docs/historico-conversas.md`](docs/historico-conversas.md).
 
@@ -53,7 +69,7 @@ Na raiz do projeto:
 ```bash
 docker compose up -d postgres
 ```
-Na primeira vez, o Docker baixa a imagem `postgres:17.6-alpine` e cria o banco `chat_historico`. O `-d` deixa o banco rodando em segundo plano. O aviso `the attribute 'version' is obsolete` pode ser ignorado.
+Na primeira vez, o Docker baixa a imagem `postgres:17.6-alpine` e cria o banco `chat_historico`. O `-d` deixa o banco rodando em segundo plano.
 
 | Item | Valor (só desenvolvimento) |
 |---|---|
@@ -95,12 +111,7 @@ docker compose up -d postgres
 pnpm --filter backend test:e2e
 ```
 
-### ⚠️ O que ainda não sobe pelo Docker
-Por enquanto, só o serviço `postgres` do `docker-compose.yml` funciona. **Não use `docker compose up` sem o nome do serviço**: os outros serviços (`web`, `backend`, `mastra-core`, `mcp-server`) ainda não estão prontos.
-- `mastra-core` e `mcp-server` não têm Dockerfile.
-- `backend` e `web` têm Dockerfile, mas ainda não foram ajustados para o projeto atual.
-
-Rode os apps com `pnpm` (como nas seções acima e abaixo) e só o banco pelo Docker.
+Atenção: com o ambiente completo do Docker ligado, as portas 3000, 3001 e 5173 já estão em uso. Para rodar os apps com `pnpm`, pare os outros serviços antes (`docker compose stop web backend mastra-core`).
 
 ## Agente de IA (apps/mastra-core)
 

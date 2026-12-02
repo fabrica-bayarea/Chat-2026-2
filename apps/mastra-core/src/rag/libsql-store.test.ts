@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PreparedChunk } from "./ingestion/metadata.js";
-import { createLibSQLKnowledgeStore } from "./libsql-store.js";
+import { createLibSQLKnowledgeStore, knowledgeIndexExists } from "./libsql-store.js";
 
 function chunk(id: string, sourceId: string): PreparedChunk {
   return {
@@ -85,3 +85,18 @@ describe("createLibSQLKnowledgeStore", () => {
   });
 });
 
+
+describe("knowledgeIndexExists", () => {
+  it("diz se a ingestão já criou o índice (usado pelo --se-vazia)", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "rag-existe-"));
+    const config = { vectorDbUrl: `file:${path.join(dir, "rag.db")}`, indexName: "base_teste" };
+
+    await expect(knowledgeIndexExists(config)).resolves.toBe(false);
+
+    const store = await createLibSQLKnowledgeStore(config);
+    await store.saveSource("doc-a", [chunk("a", "doc-a")], [[1, 0, 0]]);
+
+    await expect(knowledgeIndexExists(config)).resolves.toBe(true);
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  });
+});
