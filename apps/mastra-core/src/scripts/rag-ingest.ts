@@ -4,10 +4,19 @@ import { createEmbedder } from "../rag/ingestion/embed.js";
 import { IngestionError } from "../rag/ingestion/errors.js";
 import { runIngestion } from "../rag/ingestion/pipeline.js";
 import { siteSources, type Source } from "../rag/sources.js";
-import { createLibSQLKnowledgeStore } from "../rag/libsql-store.js";
+import { createLibSQLKnowledgeStore, knowledgeIndexExists } from "../rag/libsql-store.js";
 
 async function main() {
   const config = loadRagConfig();
+
+  // --se-vazia: só ingere se a base ainda não existe (usado pelo docker compose a cada subida)
+  if (process.argv.includes("--se-vazia") && (await knowledgeIndexExists(config))) {
+    console.log(
+      `[rag] base já existe em ${config.vectorDbUrl} (índice ${config.indexName}); ingestão pulada`,
+    );
+    return;
+  }
+
   const documents = await loadDocuments(config.documentsDir);
   const sources = [...siteSources, ...documents];
 

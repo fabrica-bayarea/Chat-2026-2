@@ -1,81 +1,137 @@
-version: '3.8'
+# Ambiente completo de desenvolvimento: docker compose up --build
+# Detalhes (primeira subida, modelos, GPU, comandos): docs/docker.md
+#
+# O navegador fala com 3 portas do seu computador:
+#   http://localhost:5173  web (interface)
+#   http://localhost:3000  mastra-core (agente + RAG, POST /api/chat)
+#   http://localhost:3001  backend (histórico de conversas)
+# Dentro da rede iesb-net os serviços se acham pelo nome (ollama, postgres).
+#
+# Variáveis: copie .env.example para .env na raiz (opcional, todas têm padrão).
 
 services:
-  # ==========================================
-  # 1. Interface Web (Frontend React / Vite via Nginx)
-  # ==========================================
+  # Interface web (React + Vite, servida pelo Nginx)
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        # Endereços que o NAVEGADOR usa (por isso localhost, e não o nome do serviço)
+        VITE_BACKEND_URL: http://localhost:${BACKEND_PORT:-3001}
+        VITE_CHAT_URL: http://localhost:${MASTRA_PORT:-3000}/api/chat
     container_name: iesb-chat-web
     ports:
-      - "5173:80"
-    environment:
-      - VITE_API_URL=http://localhost:3000
+      - "${WEB_PORT:-5173}:80"
     depends_on:
       - backend
+      - mastra-core
     networks:
       - iesb-net
 
-  # ==========================================
-  # 2. Backend Principal (NestJS)
-  # ==========================================
+  # Backend (NestJS): histórico de conversas no PostgreSQL
   backend:
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
     container_name: iesb-chat-backend
     ports:
-      - "3000:3000"
+      - "${BACKEND_PORT:-3001}:3001"
     environment:
-      - PORT=3000
-      - NODE_ENV=development
-      - DATABASE_URL=postgres://chat:chat_dev@postgres:5432/chat_historico
+      PORT: 3001
+      # development: o cookie do usuário anônimo funciona em http://localhost (sem HTTPS)
+      NODE_ENV: development
+      CORS_ORIGIN: http://localhost:${WEB_PORT:-5173}
+      DATABASE_URL: postgres://chat:chat_dev@postgres:5432/chat_historico
+      HISTORY_MAX_MB_PER_USER: ${HISTORY_MAX_MB_PER_USER:-100}
     depends_on:
-      - postgres
-    volumes:
-      - ./apps/backend:/app/apps/backend # Permite hot-reload/sincronização opcional
+      postgres:
+        condition: service_healthy
     networks:
       - iesb-net
 
-  # ==========================================
-  # 3. Cérebro de IA (Mastra Core)
-  # ==========================================
+  # Mastra Core: agente de IA + RAG
   mastra-core:
     build:
       context: .
       dockerfile: apps/mastra-core/Dockerfile
+    image: iesb-chat-mastra-core
     container_name: iesb-chat-mastra
     ports:
-      - "4111:4111"
-    environment:
-      - PORT=4111
-      - NODE_ENV=development
-      # Facilita a comunicação caso a LLM esteja rodando direto na sua máquina física (ex: Ollama)
-      - LOCAL_LLM_BASE_URL=http://host.docker.internal:11434/v1
+      - "${MASTRA_PORT:-3000}:3000"
+    environment: &mastra-env
+      PORT: 3000
+      CORS_ORIGIN: http://localhost:${WEB_PORT:-5173}
+      OLLAMA_BASE_URL: http://ollama:11434/api
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-120000}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-nomic-embed-text}
+      # Base vetorial no volume rag-data (continua lá entre subidas)
+      RAG_VECTOR_DB_URL: file:/dados/rag.db
+      RAG_DOCUMENTS_DIR: /app/apps/mastra-core/data/documentos
+    depends_on:
+      ollama-modelos:
+        condition: service_completed_successfully
+      rag-ingest:
+        condition: service_completed_successfully
+    volumes:
+      - rag-data:/dados
     networks:
       - iesb-net
 
-  # ==========================================
-  # 4. Servidor MCP Customizado (CRUD / Legados)
-  # ==========================================
-  mcp-server:
+  # Ingestão do RAG: roda uma vez e termina. Só ingere se a base ainda não existe
+  # (para refazer: docker compose run --rm rag-ingest ./node_modules/.bin/tsx src/scripts/rag-ingest.ts)
+  rag-ingest:
+    image: iesb-chat-mastra-core
     build:
       context: .
-      dockerfile: apps/mcp-server/Dockerfile
-    container_name: iesb-chat-mcp
-    ports:
-      - "4000:4000"
-    environment:
-      - PORT=4000
-      - NODE_ENV=development
+      dockerfile: apps/mastra-core/Dockerfile
+    container_name: iesb-chat-rag-ingest
+    # Se a ingestão falhar (site fora do ar, por exemplo), o chat sobe mesmo assim, sem a base
+    command:
+      - /bin/sh
+      - -c
+      - './node_modules/.bin/tsx src/scripts/rag-ingest.ts --se-vazia || echo "[rag] AVISO - ingestão falhou, o chat sobe sem a base (veja o erro acima)"'
+    environment: *mastra-env
+    depends_on:
+      ollama-modelos:
+        condition: service_completed_successfully
+    volumes:
+      - rag-data:/dados
+      # Documentos (PDF, DOC, DOCX) da sua máquina entram na ingestão
+      - ./apps/mastra-core/data/documentos:/app/apps/mastra-core/data/documentos:ro
     networks:
       - iesb-net
 
-  # ==========================================
-  # 5. Banco do histórico de conversas (PostgreSQL)
-  # ==========================================
+  # Ollama: roda o modelo de linguagem e o de embeddings
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.17}
+    container_name: iesb-chat-ollama
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - iesb-net
+
+  # Baixa os modelos no Ollama (só na primeira vez; depois ficam no volume ollama-data)
+  ollama-modelos:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.17}
+    container_name: iesb-chat-ollama-modelos
+    entrypoint: ["/bin/sh", "-c", "ollama pull \"$$LLM_MODEL\" && ollama pull \"$$RAG_EMBEDDING_MODEL\""]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-nomic-embed-text}
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks:
+      - iesb-net
+
+  # Banco do histórico de conversas (PostgreSQL)
   # Credenciais só de desenvolvimento. Porta 5433 no host para não brigar com um Postgres local.
   postgres:
     image: postgres:17.6-alpine
@@ -88,6 +144,11 @@ services:
       - POSTGRES_DB=chat_historico
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "chat", "-d", "chat_historico"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     networks:
       - iesb-net
 
@@ -97,3 +158,5 @@ networks:
 
 volumes:
   postgres-data:
+  ollama-data:
+  rag-data:
