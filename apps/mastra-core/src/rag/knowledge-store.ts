@@ -7,9 +7,8 @@ export type StoredMatch = {
   metadata: Record<string, unknown>;
 };
 
-// Contrato da base vetorial. A ingestão e a recuperação dependem só dele; a escolha da
-// implementação (hoje LibSQL, em libsql-store.ts) fica nos scripts. Para trocar a base
-// (ex.: PgVector), basta uma nova implementação destes três métodos
+// Contrato da base vetorial. A ingestão e a recuperação dependem só dele; a implementação
+// (PostgreSQL com pgvector, em pg-store.ts) é escolhida nos scripts e no chat
 export type KnowledgeStore = {
   // Apaga o conteúdo atual antes de uma nova ingestão completa
   reset(): Promise<void>;
@@ -19,4 +18,6 @@ export type KnowledgeStore = {
   // Opcional: até topK trechos de uma única fonte, os mais próximos do vetor primeiro.
   // Usado para trazer a página inteira quando ela é pequena
   searchInSource?(vector: number[], sourceId: string, topK: number): Promise<StoredMatch[]>;
+  // Opcional: fecha as conexões. Os scripts chamam no fim para o processo poder terminar
+  close?(): Promise<void>;
 };

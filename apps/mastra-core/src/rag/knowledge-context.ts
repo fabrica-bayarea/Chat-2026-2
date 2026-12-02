@@ -2,7 +2,7 @@ import { loadRagConfig } from "../config/rag.config.js";
 import { contactKeys, findContacts } from "./contacts.js";
 import { createEmbedder } from "./ingestion/embed.js";
 import { normalizeWord } from "./retrieval/lexical.js";
-import { createLibSQLKnowledgeStore } from "./libsql-store.js";
+import { createPgKnowledgeStore } from "./pg-store.js";
 import { splitQuestion } from "./question-parts.js";
 import { uniqueCitations, type Citation } from "./retrieval/citation.js";
 import { RetrievalError } from "./retrieval/query.js";
@@ -197,7 +197,7 @@ function abortError() {
   return error;
 }
 
-// Retriever do chat, criado uma vez só (abre o arquivo da base vetorial na primeira pergunta)
+// Retriever do chat, criado uma vez só (abre o pool de conexões da base na primeira pergunta)
 let chatRetriever: Promise<Retrieve> | undefined;
 
 export function getChatRetriever(): Promise<Retrieve> {
@@ -211,7 +211,7 @@ export function getChatRetriever(): Promise<Retrieve> {
 
 async function createChatRetriever(): Promise<Retrieve> {
   const config = loadRagConfig();
-  const store = await createLibSQLKnowledgeStore(config);
+  const store = createPgKnowledgeStore(config);
   return createRetriever({
     embed: createEmbedder(config, "query"),
     store,

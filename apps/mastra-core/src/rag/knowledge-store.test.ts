@@ -1,37 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Embedder } from "./ingestion/embed.js";
-import type { KnowledgeStore, StoredMatch } from "./knowledge-store.js";
 import { createRetriever } from "./retrieval/retrieve.js";
+import { createMemoryStore } from "./testing/memory-store.js";
 
-// Implementação mínima do contrato, só em memória, para garantir que a recuperação
-// não depende do LibSQL
-function createMemoryStore(): KnowledgeStore {
-  let items: { vector: number[]; match: Omit<StoredMatch, "score"> }[] = [];
-
-  const cosine = (a: number[], b: number[]) => {
-    const dot = a.reduce((sum, value, i) => sum + value * b[i]!, 0);
-    const norm = (v: number[]) => Math.sqrt(v.reduce((sum, value) => sum + value * value, 0));
-    return dot / (norm(a) * norm(b));
-  };
-
-  return {
-    async reset() {
-      items = [];
-    },
-    async saveSource(_sourceId, chunks, vectors) {
-      chunks.forEach((chunk, i) => {
-        items.push({ vector: vectors[i]!, match: { id: chunk.id, metadata: chunk.metadata } });
-      });
-    },
-    async search(vector, topK) {
-      return items
-        .map((item) => ({ ...item.match, score: cosine(vector, item.vector) }))
-        .sort((a, b) => b.score - a.score)
-        .slice(0, topK);
-    },
-  };
-}
-
+// Outra implementação do contrato (em memória) garante que a recuperação não depende do
+// PostgreSQL
 describe("KnowledgeStore", () => {
   it("permite trocar a base vetorial sem mudar a recuperação", async () => {
     const store = createMemoryStore();

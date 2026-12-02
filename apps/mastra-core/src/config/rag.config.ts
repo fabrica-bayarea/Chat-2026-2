@@ -1,14 +1,29 @@
 import { z } from "zod";
 
+// Nome de schema ou tabela do Postgres, usado direto no SQL do PgVector
+const identifier = z
+  .string()
+  .max(63, "no máximo 63 caracteres")
+  .regex(/^[a-z_][a-z0-9_]*$/, "use apenas letras minúsculas, números e _");
+
 const envSchema = z
   .object({
     OLLAMA_BASE_URL: z.url().default("http://localhost:11434/api"),
     RAG_EMBEDDING_MODEL: z.string().trim().min(1).default("nomic-embed-text"),
-    RAG_VECTOR_DB_URL: z.string().trim().min(1).default("file:./data/rag.db"),
-    RAG_INDEX_NAME: z
-      .string()
-      .regex(/^[a-z_][a-z0-9_]*$/, "use apenas letras minúsculas, números e _")
-      .default("base_institucional"),
+    RAG_DATABASE_URL: z
+      .string({
+        error: "RAG_DATABASE_URL é obrigatória (ex.: postgres://usuario:senha@localhost:5433/banco)",
+      })
+      .trim()
+      .regex(/^postgres(ql)?:\/\//, "use uma URL postgres:// ou postgresql://"),
+    // O RAG fica num schema só dele: a ingestão apaga e recria a tabela do índice, então
+    // dividir o schema public com as tabelas do backend (usuários, histórico) é proibido
+    RAG_DATABASE_SCHEMA: identifier
+      .refine((schema) => schema !== "public" && !schema.startsWith("pg_"), {
+        message: "use um schema próprio do RAG, nunca public ou pg_*",
+      })
+      .default("rag"),
+    RAG_INDEX_NAME: identifier.default("base_institucional"),
     RAG_DOCUMENTS_DIR: z.string().trim().min(1).default("./data/documentos"),
     RAG_CHUNK_SIZE: z.coerce.number().int().positive().default(1000),
     RAG_CHUNK_OVERLAP: z.coerce.number().int().min(0).default(150),
@@ -27,7 +42,10 @@ const envSchema = z
 export type RagConfig = {
   ollamaBaseUrl: string;
   embeddingModel: string;
-  vectorDbUrl: string;
+  // Conexão com o PostgreSQL (com pgvector) e schema exclusivo do RAG
+  databaseUrl: string;
+  databaseSchema: string;
+  // Nome da tabela de trechos dentro do schema
   indexName: string;
   documentsDir: string;
   chunkSize: number;
@@ -60,7 +78,8 @@ export function loadRagConfig(env: NodeJS.ProcessEnv = process.env): RagConfig {
   return {
     ollamaBaseUrl: d.OLLAMA_BASE_URL,
     embeddingModel: d.RAG_EMBEDDING_MODEL,
-    vectorDbUrl: d.RAG_VECTOR_DB_URL,
+    databaseUrl: d.RAG_DATABASE_URL,
+    databaseSchema: d.RAG_DATABASE_SCHEMA,
     indexName: d.RAG_INDEX_NAME,
     documentsDir: d.RAG_DOCUMENTS_DIR,
     chunkSize: d.RAG_CHUNK_SIZE,

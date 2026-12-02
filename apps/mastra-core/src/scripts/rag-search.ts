@@ -1,6 +1,7 @@
-import { loadRagConfig } from "../config/rag.config.js";
+import { loadRagConfig, type RagConfig } from "../config/rag.config.js";
+import type { KnowledgeStore } from "../rag/knowledge-store.js";
 import { createEmbedder } from "../rag/ingestion/embed.js";
-import { createLibSQLKnowledgeStore } from "../rag/libsql-store.js";
+import { createPgKnowledgeStore } from "../rag/pg-store.js";
 import { RetrievalError } from "../rag/retrieval/query.js";
 import { createRetriever } from "../rag/retrieval/retrieve.js";
 
@@ -12,9 +13,18 @@ async function main() {
   }
 
   const config = loadRagConfig();
+  const store = createPgKnowledgeStore(config);
+  try {
+    await search(question, config, store);
+  } finally {
+    await store.close?.();
+  }
+}
+
+async function search(question: string, config: RagConfig, store: KnowledgeStore) {
   const retrieve = createRetriever({
     embed: createEmbedder(config, "query"),
-    store: await createLibSQLKnowledgeStore(config),
+    store,
     topK: config.topK,
     minScore: config.minScore,
     queryMaxChars: config.queryMaxChars,

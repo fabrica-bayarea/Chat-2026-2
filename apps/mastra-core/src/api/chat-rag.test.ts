@@ -1,15 +1,20 @@
 import http from "node:http";
-import { mkdtemp, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PreparedChunk } from "../rag/ingestion/metadata.js";
-import { createLibSQLKnowledgeStore } from "../rag/libsql-store.js";
+import { createMemoryStore } from "../rag/testing/memory-store.js";
 
-// Teste de integração do RAG no chat: base vetorial LibSQL de verdade (arquivo temporário),
-// agente Mastra de verdade e um Ollama falso que responde embeddings e o chat.
+// Teste de integração do RAG no chat: retriever e agente Mastra de verdade, base vetorial em
+// memória no lugar do PostgreSQL (o PgVector tem teste próprio em pg-store.test.ts) e um
+// Ollama falso que responde embeddings e o chat.
 // Assim dá para conferir o que realmente chega no modelo e o que realmente chega na tela.
+
+const store = vi.hoisted(() => ({
+  current: undefined as ReturnType<typeof createMemoryStore> | undefined,
+}));
+vi.mock("../rag/pg-store.js", () => ({
+  createPgKnowledgeStore: () => store.current,
+}));
 
 const BIBLIOTECA_TEXT = "A biblioteca do Campus Sul funciona de segunda a sexta, das 8h às 22h.";
 const GUIA_IA_TEXT = "O uso de inteligência artificial em trabalhos deve ser declarado pelo aluno.";
@@ -123,20 +128,15 @@ function systemTextSentToModel(): string {
 }
 
 let createChatResponse: typeof import("./chat.stream.js").createChatResponse;
-let dir: string;
 const originalEnv = { ...process.env };
 
 beforeAll(async () => {
   await new Promise<void>((resolve) => fakeOllama.listen(0, "127.0.0.1", resolve));
   const port = (fakeOllama.address() as AddressInfo).port;
 
-  dir = await mkdtemp(path.join(tmpdir(), "chat-rag-"));
-  const vectorDbUrl = `file:${path.join(dir, "rag.db")}`;
-  const indexName = "base_teste_chat";
-
   // Base vetorial com dois trechos: uma página do site e um PDF
-  const store = await createLibSQLKnowledgeStore({ vectorDbUrl, indexName });
-  await store.saveSource(
+  store.current = createMemoryStore();
+  await store.current.saveSource(
     "https://www.iesb.br/biblioteca/",
     [
       chunk("biblioteca", {
@@ -149,7 +149,7 @@ beforeAll(async () => {
     ],
     [VECTOR_BIBLIOTECA],
   );
-  await store.saveSource(
+  await store.current.saveSource(
     "guia-uso-ia.pdf",
     [
       chunk("guia", {
@@ -167,8 +167,8 @@ beforeAll(async () => {
   process.env.LLM_MODEL = "modelo-teste";
   process.env.OLLAMA_BASE_URL = `http://127.0.0.1:${port}/api`;
   process.env.LLM_TIMEOUT_MS = "10000";
-  process.env.RAG_VECTOR_DB_URL = vectorDbUrl;
-  process.env.RAG_INDEX_NAME = indexName;
+  // Só precisa ser válida: a base é a de memória acima
+  process.env.RAG_DATABASE_URL = "postgres://teste:teste@127.0.0.1:1/teste";
   process.env.RAG_EMBEDDING_MODEL = "nomic-embed-text";
 
   // Import depois do env: o agente lê LLM_MODEL e OLLAMA_BASE_URL ao ser criado
@@ -179,8 +179,6 @@ afterAll(async () => {
   process.env = originalEnv;
   fakeOllama.closeAllConnections();
   await new Promise<void>((resolve) => fakeOllama.close(() => resolve()));
-  // No Windows o .db continua aberto pelo LibSQL; fica na pasta temporária do sistema
-  await rm(dir, { recursive: true, force: true }).catch(() => {});
 });
 
 beforeEach(() => {

@@ -1,0 +1,11 @@
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+**/dist
+**/coverage
+**/.turbo
+**/*.tsbuildinfo
+.git
+apps/mastra-core/data/*.db
+apps/mastra-core/data/*.db-*

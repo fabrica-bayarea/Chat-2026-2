@@ -98,10 +98,10 @@ Só contagens e o tipo do erro, nunca a pergunta nem o conteúdo:
 pnpm --filter mastra-core test
 ```
 
-- `src/api/chat-rag.test.ts`: integração com base LibSQL de verdade e Ollama falso. Confere o que chega no modelo (trechos e fontes no sistema), o que chega no stream (`source-url`/`source-document`), pergunta sem conteúdo relevante, modelo de embedding não baixado, segunda mensagem com histórico e pergunta curta de continuação.
+- `src/api/chat-rag.test.ts`: integração com retriever e agente de verdade, base vetorial em memória e Ollama falso. Confere o que chega no modelo (trechos e fontes no sistema), o que chega no stream (`source-url`/`source-document`), pergunta sem conteúdo relevante, modelo de embedding não baixado, segunda mensagem com histórico e pergunta curta de continuação.
 - `src/rag/knowledge-context.test.ts`: mensagem só com anexo, cancelamento durante a busca, log sem a pergunta, busca de cada pergunta da mensagem e junção dos trechos.
 - `src/rag/question-parts.test.ts`: divisão da mensagem em perguntas, relato ignorado, limite de perguntas e corte de consultas longas.
-- `src/rag/retrieval/retrieve.test.ts` e `src/rag/libsql-store.test.ts`: expansão de páginas pequenas e busca dentro de uma fonte.
+- `src/rag/retrieval/retrieve.test.ts` e `src/rag/pg-store.test.ts` (PostgreSQL de verdade, com `RAG_TEST_DATABASE_URL`): expansão de páginas pequenas e busca dentro de uma fonte.
 - `src/config/llm.config.test.ts`: janela de contexto enviada ao Ollama.
 - `src/api/search-question.test.ts`: montagem da pergunta da busca (pergunta completa, continuação curta, mensagens só com anexo).
 - `src/rag/contacts.test.ts` e `src/api/contact-guard.test.ts`: identificação de contatos, troca de contato inventado ou de outro setor, linha interna fora da tela.

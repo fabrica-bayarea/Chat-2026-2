@@ -52,8 +52,18 @@ services:
     environment:
       - PORT=4111
       - NODE_ENV=development
-      # Facilita a comunicação caso a LLM esteja rodando direto na sua máquina física (ex: Ollama)
-      - LOCAL_LLM_BASE_URL=http://host.docker.internal:11434/v1
+      # Ollama rodando direto na máquina física (LLM e embeddings do RAG)
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434/api
+      - LLM_MODEL=${LLM_MODEL:-qwen2.5:7b}
+      # Base vetorial do RAG: mesmo banco do backend, no schema "rag" (separado das tabelas dele)
+      - RAG_DATABASE_URL=postgres://chat:chat_dev@postgres:5432/chat_historico
+      - RAG_DATABASE_SCHEMA=rag
+    # No Linux o host.docker.internal não existe sem isso
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - iesb-net
 
@@ -74,12 +84,21 @@ services:
       - iesb-net
 
   # ==========================================
-  # 5. Banco do histórico de conversas (PostgreSQL)
+  # 5. Banco do histórico de conversas e da base do RAG (PostgreSQL + pgvector)
   # ==========================================
   # Credenciais só de desenvolvimento. Porta 5433 no host para não brigar com um Postgres local.
+  # Mesma base postgres:17.6-alpine de antes, com o pgvector compilado (docker/postgres/Dockerfile).
+  # As tabelas do backend ficam no schema public; o RAG usa só o schema "rag".
   postgres:
-    image: postgres:17.6-alpine
+    build:
+      context: docker/postgres
+    image: iesb-chat-postgres:17.6-pgvector
     container_name: iesb-chat-postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chat -d chat_historico"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     ports:
       - "5433:5432"
     environment:

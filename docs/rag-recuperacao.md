@@ -23,13 +23,13 @@ pergunta ──► normalização ──► embedding ──► busca vetorial �
 ```ts
 import { loadRagConfig } from "../config/rag.config.js";
 import { createEmbedder } from "../rag/ingestion/embed.js";
-import { createLibSQLKnowledgeStore } from "../rag/libsql-store.js";
+import { createPgKnowledgeStore } from "../rag/pg-store.js";
 import { createRetriever } from "../rag/retrieval/retrieve.js";
 
 const config = loadRagConfig();
 const retrieve = createRetriever({
   embed: createEmbedder(config, "query"), // prefixo de pergunta do nomic-embed-text
-  store: await createLibSQLKnowledgeStore(config),
+  store: createPgKnowledgeStore(config),
   topK: config.topK,
   minScore: config.minScore,
   queryMaxChars: config.queryMaxChars,
@@ -115,11 +115,11 @@ O resultado só traz fontes que existem na base. Cada trecho tem os metadados va
 | `RAG_MIN_SCORE` | `0.69` | Similaridade mínima para um trecho ser relevante |
 | `RAG_QUERY_MAX_CHARS` | `1000` | Tamanho máximo da pergunta |
 
-As demais (`OLLAMA_BASE_URL`, `RAG_EMBEDDING_MODEL`, `RAG_VECTOR_DB_URL`, `RAG_INDEX_NAME`) são as mesmas da ingestão.
+As demais (`OLLAMA_BASE_URL`, `RAG_EMBEDDING_MODEL`, `RAG_DATABASE_URL`, `RAG_DATABASE_SCHEMA`, `RAG_INDEX_NAME`) são as mesmas da ingestão.
 
 ## Base vetorial trocável
 
-A recuperação e a ingestão dependem só do contrato `KnowledgeStore` (`rag/knowledge-store.ts`), com três métodos: `reset`, `saveSource` e `search`. A implementação atual é LibSQL (`rag/libsql-store.ts`), escolhida apenas nos scripts. Para usar outra base, como PgVector, basta criar uma nova implementação do contrato e trocá-la nos scripts; o teste `knowledge-store.test.ts` usa uma implementação em memória para garantir isso.
+A recuperação e a ingestão dependem só do contrato `KnowledgeStore` (`rag/knowledge-store.ts`), com os métodos `reset`, `saveSource` e `search` (e os opcionais `searchInSource` e `close`). A implementação atual é PostgreSQL + pgvector (`rag/pg-store.ts`), escolhida nos scripts e no chat. A busca é exata (sem índice aproximado) e a similaridade é a de cosseno, na mesma escala de `RAG_MIN_SCORE`. Os testes usam uma implementação em memória (`rag/testing/memory-store.ts`) para garantir que a recuperação não depende do banco.
 
 ## Limitações conhecidas
 

@@ -17,7 +17,7 @@ O projeto utiliza **Turborepo** e **pnpm workspaces**:
 ### Pré-requisitos
 - Node.js (versão 18+)
 - pnpm instalado globalmente
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (para o banco PostgreSQL do histórico de conversas)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (para o banco PostgreSQL do histórico de conversas e da base do RAG)
 
 ### 1. Instalação das Dependências
 Na raiz do projeto, execute:
@@ -39,7 +39,7 @@ pnpm dev
 
 ## 🐳 Banco de dados com Docker (PostgreSQL)
 
-O histórico de conversas fica num PostgreSQL. Para desenvolvimento, ele roda no Docker pelo `docker-compose.yml` da raiz (serviço `postgres`). Detalhes da modelagem e da API em [`docs/historico-conversas.md`](docs/historico-conversas.md).
+O histórico de conversas e a base vetorial do RAG ficam num PostgreSQL com a extensão pgvector. Para desenvolvimento, ele roda no Docker pelo `docker-compose.yml` da raiz (serviço `postgres`). As tabelas do backend ficam no schema `public` e as do RAG no schema `rag`. Detalhes da modelagem e da API em [`docs/historico-conversas.md`](docs/historico-conversas.md); da base do RAG em [`docs/rag-ingestao.md`](docs/rag-ingestao.md).
 
 ### 1. Abrir o Docker
 Abra o **Docker Desktop** e espere ele terminar de iniciar. Para conferir:
@@ -53,7 +53,7 @@ Na raiz do projeto:
 ```bash
 docker compose up -d postgres
 ```
-Na primeira vez, o Docker baixa a imagem `postgres:17.6-alpine` e cria o banco `chat_historico`. O `-d` deixa o banco rodando em segundo plano. O aviso `the attribute 'version' is obsolete` pode ser ignorado.
+Na primeira vez, o Docker monta a imagem a partir da `postgres:17.6-alpine` com o pgvector compilado ([`docker/postgres/Dockerfile`](docker/postgres/Dockerfile)) e cria o banco `chat_historico`. Quem já tinha o banco rodando não perde nada: a imagem base é a mesma e o volume `postgres-data` é reaproveitado. Basta `docker compose up -d --build postgres` uma vez. O `-d` deixa o banco rodando em segundo plano. O aviso `the attribute 'version' is obsolete` pode ser ignorado.
 
 | Item | Valor (só desenvolvimento) |
 |---|---|
@@ -96,11 +96,11 @@ pnpm --filter backend test:e2e
 ```
 
 ### ⚠️ O que ainda não sobe pelo Docker
-Por enquanto, só o serviço `postgres` do `docker-compose.yml` funciona. **Não use `docker compose up` sem o nome do serviço**: os outros serviços (`web`, `backend`, `mastra-core`, `mcp-server`) ainda não estão prontos.
-- `mastra-core` e `mcp-server` não têm Dockerfile.
+Por enquanto, só os serviços `postgres` e `mastra-core` do `docker-compose.yml` funcionam. **Não use `docker compose up` sem o nome do serviço**: os outros serviços (`web`, `backend`, `mcp-server`) ainda não estão prontos.
+- `mcp-server` não tem Dockerfile.
 - `backend` e `web` têm Dockerfile, mas ainda não foram ajustados para o projeto atual.
 
-Rode os apps com `pnpm` (como nas seções acima e abaixo) e só o banco pelo Docker.
+Rode os apps com `pnpm` (como nas seções acima e abaixo) e o banco pelo Docker. O `mastra-core` também pode subir pelo Docker (veja [Rodando pelo Docker](#rodando-pelo-docker)).
 
 ## Agente de IA (apps/mastra-core)
 
@@ -144,8 +144,9 @@ pnpm --filter mastra-core chat:test
 O script roda uma bateria de mensagens de teste — conversação simples, perguntas fora do domínio da faculdade, tentativas de jailbreak e verificação de contexto entre mensagens de uma mesma sessão — e imprime as respostas do agente no terminal.
 
 ### Ingestão da base institucional (RAG)
-Coleta as páginas públicas do iesb.br e os documentos de `apps/mastra-core/data/documentos/` (PDF, DOC e DOCX), gera os embeddings e grava tudo em uma base vetorial local. Requer um modelo de embeddings no Ollama:
+Coleta as páginas públicas do iesb.br e os documentos de `apps/mastra-core/data/documentos/` (PDF, DOC e DOCX), gera os embeddings e grava tudo no PostgreSQL (pgvector), no schema `rag`. Requer o banco do Docker no ar e um modelo de embeddings no Ollama:
 ```bash
+docker compose up -d postgres
 ollama pull nomic-embed-text
 pnpm --filter mastra-core rag:ingest
 ```
@@ -158,6 +159,15 @@ pnpm --filter mastra-core rag:search "Onde fica o campus de Ceilândia?"
 O formato do resultado, o filtro de relevância e a identificação das fontes estão em [`docs/rag-recuperacao.md`](docs/rag-recuperacao.md).
 
 O chat (`POST /api/chat`) já usa a base: os trechos encontrados vão para o agente como contexto e ele cita na resposta a fonte que usou. Detalhes em [`docs/rag-agente.md`](docs/rag-agente.md).
+
+### Rodando pelo Docker
+Com o Ollama rodando na máquina (o container acessa por `host.docker.internal`) e os modelos baixados:
+```bash
+docker compose up -d --build postgres mastra-core
+# a base do RAG fica no PostgreSQL; rode a ingestão uma vez (ou quando o site mudar)
+docker compose exec mastra-core node --import tsx src/scripts/rag-ingest.ts
+```
+A API do chat fica em `http://localhost:4111`. O modelo do chat vem de `LLM_MODEL` (padrão `qwen2.5:7b`) e a base continua no volume `postgres-data` depois de reiniciar os containers.
 
 ### Rodando
 Por enquanto o `mastra-core` não expõe uma API própria; ele funciona como camada de orquestração do agente, consumida pelo `apps/backend`. Para desenvolvimento e testes isolados do agente, use o script `chat:test` acima.
