@@ -1,4 +1,5 @@
-export function TypingIndicator() {
+// label: o que o assistente está fazendo (STATUS_UPDATE do servidor)
+export function TypingIndicator({ label = 'digitando…' }: { label?: string }) {
   return (
     <div
       role="status"
@@ -14,7 +15,7 @@ export function TypingIndicator() {
           />
         ))}
       </span>
-      <span className="text-sm">digitando…</span>
+      <span className="text-sm">{label}</span>
     </div>
   )
 }

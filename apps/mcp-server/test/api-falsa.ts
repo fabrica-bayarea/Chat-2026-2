@@ -18,7 +18,8 @@ export function criarApiFalsa() {
           situacao: "ativa",
         }),
       );
-    } else if (req.url === "/matriculas/erro500") {
+    } else if (req.url === "/matriculas/erro500" || req.url === "/matriculas/50000") {
+      // 50000: erro 500 com matrícula só de números (o chat só consulta números)
       res.writeHead(500).end();
     } else if (req.url === "/matriculas/lixo") {
       res.writeHead(200, { "Content-Type": "text/plain" }).end("isto nao e json");

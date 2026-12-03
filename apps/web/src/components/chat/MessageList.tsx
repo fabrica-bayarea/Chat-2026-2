@@ -14,6 +14,7 @@ import type { ChatMessage, Feedback } from '@/types/chat'
 type MessageListProps = {
   messages: ChatMessage[]
   status: ChatStatus
+  statusMessage?: string
   error: Error | undefined
   feedback: Record<string, Feedback>
   onRegenerate: (messageId?: string) => void
@@ -24,6 +25,7 @@ type MessageListProps = {
 export function MessageList({
   messages,
   status,
+  statusMessage,
   error,
   feedback,
   onRegenerate,
@@ -60,6 +62,7 @@ export function MessageList({
               key={message.id}
               message={message}
               isStreaming={isBusy && message.id === lastAssistantId}
+              statusMessage={message.id === lastAssistantId ? statusMessage : undefined}
               canRegenerate={!isBusy && message.id === lastAssistantId}
               feedback={feedback[message.id]}
               onRegenerate={onRegenerate}
@@ -70,7 +73,7 @@ export function MessageList({
           {isAwaitingFirstToken ? (
             <div className="flex animate-message-in gap-3 sm:gap-4">
               <AssistantAvatar className="mt-0.5" />
-              <TypingIndicator />
+              <TypingIndicator label={statusMessage} />
             </div>
           ) : null}
 

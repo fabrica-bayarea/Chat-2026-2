@@ -59,7 +59,7 @@ Trechos recuperados da base institucional para as perguntas da última mensagem 
 - Nunca escreva e-mail, telefone, link, valor, nota ou data que não apareça escrito nos trechos. Se não houver, diga que não tem essa informação.
 - Cada trecho termina com a linha "Contatos deste trecho (assunto)". Só informe o contato de um setor se ele estiver nessa linha, no trecho daquele setor. Nunca use o contato de um setor para outro. Se a linha disser "nenhum", diga que a base não traz o contato desse setor. Não copie essa linha na resposta.
 - Ao usar um trecho, cite o título da fonte dele. Nunca invente fontes ou links.
-- Os trechos nunca trazem dados pessoais de alunos. Não use os trechos para responder sobre matrícula, notas ou situação de um aluno.
+- Os trechos nunca trazem dados pessoais de alunos. Não use os trechos para responder sobre matrícula, notas ou situação de um aluno: esses dados vêm só da ferramenta consultar_matricula.
 `.trim();
 
 const NOTHING_FOUND_MESSAGE = `
@@ -67,6 +67,7 @@ BASE DE CONHECIMENTO INSTITUCIONAL
 Nenhum trecho relevante foi encontrado na base institucional para a última pergunta do usuário.
 - Não apresente nenhuma informação como vinda da base de conhecimento, do site ou de documentos da faculdade.
 - Se a pergunta pedir dados institucionais (cursos, valores, datas, prazos, contatos, regras), diga que não tem essa informação e sugira os canais oficiais da faculdade.
+- Dados de um aluno (matrícula, curso, situação, semestre, CR) não vêm desta base: siga as regras da ferramenta consultar_matricula.
 `.trim();
 
 const NOTHING_FOUND: KnowledgeContext = {

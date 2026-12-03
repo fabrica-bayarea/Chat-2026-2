@@ -41,14 +41,14 @@ describe("consultar_matricula", () => {
   before(async () => {
     await new Promise<void>((ok) => apiFalsa.listen(0, "127.0.0.1", ok));
     const porta = (apiFalsa.address() as AddressInfo).port;
-    cliente = await iniciarServidorMcp(`http://127.0.0.1:${porta}`);
+    cliente = await iniciarServidorMcp(`http://127.0.0.1:${porta}/matriculas`);
 
     // "API fora do ar": abre uma porta e fecha logo, assim ninguém escuta nela
     const apiMorta = http.createServer();
     await new Promise<void>((ok) => apiMorta.listen(0, "127.0.0.1", ok));
     const portaMorta = (apiMorta.address() as AddressInfo).port;
     await new Promise<void>((ok) => apiMorta.close(() => ok()));
-    clienteApiFora = await iniciarServidorMcp(`http://127.0.0.1:${portaMorta}`);
+    clienteApiFora = await iniciarServidorMcp(`http://127.0.0.1:${portaMorta}/matriculas`);
   });
 
   after(async () => {

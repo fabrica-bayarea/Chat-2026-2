@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useChat } from '@ai-sdk/react'
-import { DefaultChatTransport } from 'ai'
 import { AlertCircleIcon, RotateCcwIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -16,19 +15,15 @@ import {
   useConversationList,
 } from '@/hooks/use-conversation-list'
 import { filesToParts } from '@/lib/attachments'
-import { getHistoryErrorMessage, toAgentMessages } from '@/lib/chat'
+import { getHistoryErrorMessage } from '@/lib/chat'
+import { WebSocketChatTransport } from '@/lib/ws-chat-transport'
 import { conversationService } from '@/services'
 import type { ChatMessage, Conversation, Feedback } from '@/types/chat'
 
-// Endereço da API de chat do apps/mastra-core (no Docker, vem do build do web)
-const CHAT_URL = import.meta.env.VITE_CHAT_URL ?? 'http://localhost:3000/api/chat'
+// WebSocket do chat no apps/mastra-core (no Docker, vem do build do web)
+const CHAT_WS_URL = import.meta.env.VITE_CHAT_WS_URL ?? 'ws://localhost:3000/ws/chat'
 
-const transport = new DefaultChatTransport<ChatMessage>({
-  api: CHAT_URL,
-  prepareSendMessagesRequest: ({ id, messages, trigger, messageId, body }) => ({
-    body: { ...body, id, messages: toAgentMessages(messages), trigger, messageId },
-  }),
-})
+const transport = new WebSocketChatTransport(CHAT_WS_URL)
 
 const STREAM_THROTTLE_MS = 40
 
@@ -89,6 +84,9 @@ function ChatSession({ chatId, initial, onNewChat }: ChatSessionProps) {
   const [initialMessages] = useState(() => initial?.messages ?? [])
   const [feedback, setFeedback] = useState<Record<string, Feedback>>(() => initial?.feedback ?? {})
   const hasInteracted = useRef(false)
+  // STATUS_UPDATE do servidor ("Consultando sistema de matrículas…"), mostrado enquanto
+  // a resposta não começa
+  const [statusMessage, setStatusMessage] = useState<string>()
 
   const { messages, sendMessage, regenerate, stop, status, error, clearError } =
     useChat<ChatMessage>({
@@ -96,10 +94,20 @@ function ChatSession({ chatId, initial, onNewChat }: ChatSessionProps) {
       messages: initialMessages,
       transport,
       throttle: STREAM_THROTTLE_MS,
+      onData: (part) => {
+        if (part.type !== 'data-status') return
+        const data = part.data as { message?: unknown }
+        if (typeof data?.message === 'string') setStatusMessage(data.message)
+      },
       onError: (err) => console.error('[chat]', err),
     })
 
   const isStreaming = status === 'submitted' || status === 'streaming'
+
+  // O status vale só para a resposta em andamento
+  useEffect(() => {
+    if (!isStreaming) setStatusMessage(undefined)
+  }, [isStreaming])
 
   useEffect(() => {
     if (!hasInteracted.current || status === 'streaming') return
@@ -172,6 +180,7 @@ function ChatSession({ chatId, initial, onNewChat }: ChatSessionProps) {
         <MessageList
           messages={messages}
           status={status}
+          statusMessage={statusMessage}
           error={error}
           feedback={feedback}
           onRegenerate={handleRegenerate}

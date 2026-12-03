@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { buildChatBodySchema } from "./api/chat.schema.js";
 import { createChatResponse } from "./api/chat.stream.js";
+import { registerChatWebSocket } from "./api/chat.ws.js";
 import { invalidRequest } from "./api/error.js";
 import { loadServerConfig } from "./config/server.config.js";
 
@@ -45,9 +46,13 @@ app.post("/api/chat", async (c) => {
     return invalidRequest(c, `Corpo da requisição inválido (campo: ${field}).`);
   }
 
-    return createChatResponse(parsed.data.messages, c.req.raw.signal);
+  return createChatResponse(parsed.data.messages, c.req.raw.signal);
 });
 
-serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`Servidor ouvindo em http://localhost:${info.port}`);
+// Chat por WebSocket (o que o front usa): GET /ws/chat
+const { injectWebSocket } = registerChatWebSocket(app, config);
+
+const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
+  console.log(`Servidor ouvindo em http://localhost:${info.port} (WebSocket em ws://localhost:${info.port}/ws/chat)`);
 });
+injectWebSocket(server);

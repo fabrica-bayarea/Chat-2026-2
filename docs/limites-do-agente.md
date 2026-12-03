@@ -21,7 +21,7 @@ anexo sem base64            (10 mensagens, 6000 caracteres,     num_predict = 10
 | Mensagens da conversa que vão para o modelo | `CONTEXT_HISTORY_SIZE` | `10` | `context/context-window.ts` |
 | Caracteres somados dessas mensagens | `CONTEXT_MAX_CHARS` | `6000` (~1500 tokens) | `context/context-window.ts` |
 | Tempo máximo de uma resposta | `LLM_TIMEOUT_MS` | `120000` ms (um modelo de 7B em CPU leva até ~1 min) | `api/chat.stream.ts` |
-| Chamadas ao modelo por resposta | (fixo) | `1` (`maxSteps: 1`, o agente não tem ferramentas) | `api/chat.stream.ts` |
+| Chamadas ao modelo por resposta | (fixo) | até `3` (`AGENT_MAX_STEPS`: chamar a ferramenta MCP, responder com o resultado e uma de folga) | `agent.ts` |
 | Corpo do pedido | `CHAT_MAX_BODY_BYTES` | `100000` bytes | `server.ts` |
 | Mensagens por pedido | `CHAT_MAX_MESSAGES` | `50` | `api/chat.schema.ts` |
 | Caracteres por mensagem do usuário | `CHAT_MAX_MESSAGE_CHARS` | `4000` | `api/chat.schema.ts` |
