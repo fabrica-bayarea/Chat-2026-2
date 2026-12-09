@@ -189,7 +189,7 @@ function ChatSession({ chatId, initial, onNewChat }: ChatSessionProps) {
         />
       ) : (
         <>
-          <EmptyState onSelect={(text) => void handleSend({ text, files: [] })} />
+          <EmptyState />
           <ChatInput
             onSend={handleSend}
             onStop={handleStop}
