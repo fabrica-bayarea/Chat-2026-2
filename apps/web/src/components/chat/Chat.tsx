@@ -188,14 +188,16 @@ function ChatSession({ chatId, initial, onNewChat }: ChatSessionProps) {
           onDismissError={clearError}
         />
       ) : (
-        <EmptyState />      )}
-
-      <ChatInput
-        onSend={handleSend}
-        onStop={handleStop}
-        isStreaming={isStreaming}
-        hasMessages={hasMessages}
-      />
+        <>
+          <EmptyState />
+          <ChatInput
+            onSend={handleSend}
+            onStop={handleStop}
+            isStreaming={isStreaming}
+            hasMessages={hasMessages}
+          />
+        </>
+      )}
     </div>
   )
 }

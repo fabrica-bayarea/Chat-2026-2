@@ -1,9 +1,11 @@
 import { memo } from 'react'
 import {
-  BookOpenIcon,
-  FileTextIcon,
-  LightbulbIcon,
-  MessageSquareIcon,
+  ClipboardListIcon,
+  FileCheckIcon,
+  GraduationCapIcon,
+  PhoneIcon,
+  ReceiptIcon,
+  ScrollTextIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { AssistantAvatar } from '@/components/chat/AssistantAvatar'
@@ -16,24 +18,34 @@ type Suggestion = {
 
 const SUGGESTIONS: Suggestion[] = [
   {
-    icon: MessageSquareIcon,
-    title: 'Tirar dúvidas',
-    description: 'Pergunte sobre qualquer conceito da matéria',
+    icon: ReceiptIcon,
+    title: 'Emitir boleto',
+    description: 'Veja como emitir ou pegar a 2ª via',
   },
   {
-    icon: FileTextIcon,
-    title: 'Resumir material',
-    description: 'Peça um resumo do conteúdo',
+    icon: FileCheckIcon,
+    title: 'Pendências de documentos',
+    description: 'Saiba o que entregar e como consultar',
   },
   {
-    icon: LightbulbIcon,
-    title: 'Preparar para prova',
-    description: 'Simule perguntas de prova',
+    icon: ClipboardListIcon,
+    title: 'Consultar matrícula',
+    description: 'Veja a situação da sua matrícula',
   },
   {
-    icon: BookOpenIcon,
-    title: 'Aprofundar tema',
-    description: 'Explore tópicos em mais detalhes',
+    icon: GraduationCapIcon,
+    title: 'Rematrícula',
+    description: 'Passo a passo e prazos',
+  },
+  {
+    icon: ScrollTextIcon,
+    title: 'Declarações e histórico',
+    description: 'Solicite documentos acadêmicos',
+  },
+  {
+    icon: PhoneIcon,
+    title: 'Falar com a secretaria',
+    description: 'Canais e horários de atendimento',
   },
 ]
 
@@ -55,7 +67,7 @@ export const EmptyState = memo(function EmptyState() {
               {greeting()}. Como posso ajudar?
             </h1>
             <p className="text-pretty text-muted-foreground">
-              Pergunte, escreva ou explore ideias. Suas conversas ficam salvas no seu histórico.
+              Escreva sua dúvida sobre matrícula, boletos e documentos. Suas conversas ficam salvas no seu histórico.
             </p>
           </div>
         </div>
